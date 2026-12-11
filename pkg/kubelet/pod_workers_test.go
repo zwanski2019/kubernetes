@@ -991,6 +991,12 @@ func TestCompleteWork_Enqueue(t *testing.T) {
 			jitterFactor: workerBackOffPeriodJitterFactor,
 		},
 		{
+			name:         "ServicesNotSyncedError uses backOffOnTransientErrorPeriod",
+			syncErr:      errors.New(ServicesNotSyncedErrorMsg),
+			expectedMin:  backOffOnTransientErrorPeriod,
+			jitterFactor: workerBackOffPeriodJitterFactor,
+		},
+		{
 			name: "Aggregate with NetworkNotReadyError",
 			syncErr: utilerrors.NewAggregate([]error{
 				errors.New("some other error"),

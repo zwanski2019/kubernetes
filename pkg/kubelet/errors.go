@@ -21,6 +21,8 @@ import "errors"
 const (
 	// NetworkNotReadyErrorMsg is used to describe the error that network is not ready
 	NetworkNotReadyErrorMsg = "network is not ready"
+	// ServicesNotSyncedErrorMsg is used when the services informer has not completed its initial sync.
+	ServicesNotSyncedErrorMsg = "services informer has not synced"
 )
 
 var (

@@ -7868,6 +7868,22 @@ func TestSyncPodSecurityProfileOCI(t *testing.T) {
 	}
 }
 
+func TestSyncPodWaitsForServicesInformerSync(t *testing.T) {
+	tCtx := ktesting.Init(t)
+	testKubelet := newTestKubelet(t, false /* controllerAttachDetachEnabled */)
+	defer testKubelet.Cleanup()
+
+	pod := podWithUIDNameNsSpec("12345678", "services-not-synced", "new", v1.PodSpec{
+		Containers: []v1.Container{{Name: "foo", Image: "image"}},
+	})
+	testKubelet.kubelet.serviceHasSynced = func() bool { return false }
+
+	_, _, err := testKubelet.kubelet.SyncPod(tCtx, kubetypes.SyncPodCreate, pod, nil, &kubecontainer.PodStatus{}, 0)
+	require.EqualError(t, err, ServicesNotSyncedErrorMsg)
+	assert.NotContains(t, testKubelet.fakeRuntime.CalledFunctions, "SyncPod",
+		"the runtime must not attempt container startup before the Services informer has synced")
+}
+
 func TestSyncPodSecurityProfileOCIDisabled(t *testing.T) {
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.SecurityProfileOCI, false)
 	tCtx := ktesting.Init(t)

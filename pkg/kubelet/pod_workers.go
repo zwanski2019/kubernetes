@@ -1573,8 +1573,8 @@ func (p *podWorkers) completeWork(logger klog.Logger, podUID types.UID, phaseTra
 	case syncErr == nil:
 		// No error; requeue at the regular resync interval.
 		p.workQueue.Enqueue(podUID, wait.Jitter(p.resyncInterval, workerResyncIntervalJitterFactor))
-	case strings.Contains(syncErr.Error(), NetworkNotReadyErrorMsg):
-		// Network is not ready; back off for short period of time and retry as network might be ready soon.
+	case strings.Contains(syncErr.Error(), NetworkNotReadyErrorMsg) || strings.Contains(syncErr.Error(), ServicesNotSyncedErrorMsg):
+		// Network or Services informer is not ready; retry soon because the condition may clear quickly.
 		p.workQueue.Enqueue(podUID, wait.Jitter(backOffOnTransientErrorPeriod, workerBackOffPeriodJitterFactor))
 	default:
 		// Error occurred during the sync; back off and then retry. If the error includes a backoff expiration,

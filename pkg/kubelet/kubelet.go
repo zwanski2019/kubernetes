@@ -2321,6 +2321,14 @@ func (kl *Kubelet) SyncPod(ctx context.Context, updateType kubetypes.SyncPodType
 		return false, nil, fmt.Errorf("%s: %v", NetworkNotReadyErrorMsg, err)
 	}
 
+	// Wait for the Services informer before attempting to start non-static pods.
+	// Starting without its initial list can omit KUBERNETES_SERVICE_HOST from the
+	// container environment. Return a transient sync error so the pod worker retries
+	// shortly, rather than surfacing a container configuration failure.
+	if !kubetypes.IsStaticPod(pod) && !kl.serviceHasSynced() {
+		return false, nil, fmt.Errorf("%s", ServicesNotSyncedErrorMsg)
+	}
+
 	// ensure the kubelet knows about referenced secrets or configmaps used by the pod
 	if !kl.podWorkers.IsPodTerminationRequested(pod.UID) {
 		if kl.secretManager != nil {
