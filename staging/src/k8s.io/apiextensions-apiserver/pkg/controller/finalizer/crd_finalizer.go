@@ -133,9 +133,14 @@ func (c *CRDFinalizer) sync(ctx context.Context, key string) error {
 		Message: "CustomResource deletion is in progress",
 	})
 	crd, err = c.crdClient.CustomResourceDefinitions().UpdateStatus(ctx, crd, metav1.UpdateOptions{})
-	if apierrors.IsNotFound(err) || apierrors.IsConflict(err) {
-		// deleted or changed in the meantime, we'll get called again
+	if apierrors.IsNotFound(err) {
+		// The CRD was deleted before the status update completed.
 		return nil
+	}
+	if apierrors.IsConflict(err) {
+		// A terminating-only update may not enqueue this CRD again. Return the
+		// conflict so the workqueue retries with rate limiting.
+		return err
 	}
 	if err != nil {
 		return err
@@ -171,9 +176,14 @@ func (c *CRDFinalizer) sync(ctx context.Context, key string) error {
 
 	apiextensionshelpers.CRDRemoveFinalizer(crd, apiextensionsv1.CustomResourceCleanupFinalizer)
 	_, err = c.crdClient.CustomResourceDefinitions().UpdateStatus(ctx, crd, metav1.UpdateOptions{})
-	if apierrors.IsNotFound(err) || apierrors.IsConflict(err) {
-		// deleted or changed in the meantime, we'll get called again
+	if apierrors.IsNotFound(err) {
+		// The CRD was deleted before the final status update completed.
 		return nil
+	}
+	if apierrors.IsConflict(err) {
+		// Do not drop the finalization attempt: terminating-only updates are
+		// intentionally filtered by updateCustomResourceDefinition.
+		return err
 	}
 	return err
 }
